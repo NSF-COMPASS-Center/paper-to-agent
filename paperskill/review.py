@@ -109,6 +109,9 @@ async def review_page(b: Bundle, cfg: Config, ledger, client,
             "Items as they now stand:",
             json.dumps(editor.outline(), indent=1, ensure_ascii=False),
             "",
+            *(["These problems block saving the page. Fix every one before calling "
+               "mark_reviewed: " + "; ".join(problems), ""]
+              if (problems := editor.validate()) else []),
             "Finish the page now. Call mark_reviewed with notes naming what you confirmed "
             "and what you changed -- describe only edits that actually went through. If "
             "something could not be resolved, call record_limitation first and then "
@@ -134,12 +137,14 @@ async def review_page(b: Bundle, cfg: Config, ledger, client,
 
     # Status comes from the page's actual state, never from which exception fired:
     # a capped run that nonetheless finished the page is reviewed.
+    blocked: list[str] = []
     if editor.data.get("reviewed"):
         status = "reviewed"
     else:
         status = "max_turns" if outcome == "capped" else "incomplete"
         try:
-            if not editor.validate():
+            blocked = editor.validate()
+            if not blocked:
                 editor.save()      # keep validated edits for the next attempt
         except Exception:
             pass
@@ -148,7 +153,7 @@ async def review_page(b: Bundle, cfg: Config, ledger, client,
     return {"source": source_id, "page": page, "status": status,
             "seconds": round(dt, 1), "ops": list(editor.ops),
             "transcribe_calls": ctx.transcribe_calls,
-            "limitations": ctx.limitations, "final": final}
+            "limitations": ctx.limitations, "final": final, "blocked": blocked}
 
 
 def queue_notes_by_page(queue: dict) -> dict[tuple[str, int], list[str]]:

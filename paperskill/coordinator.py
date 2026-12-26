@@ -462,7 +462,8 @@ async def convert(inputs: list[Path], name: str, work: Path, output: Path,
                 for sid, pg in pending_pages:
                     rec = await review_page(b, cfg, ledger, client, sid, pg,
                                             queue_notes=notes_idx.get((sid, pg)), force=True)
-                    log(f"  retry {sid} p{pg}: {rec['status']}")
+                    log(f"  retry {sid} p{pg}: {rec['status']}"
+                        + (f" (not saved: {'; '.join(rec['blocked'])})" if rec.get("blocked") else ""))
                     page_records = [r for r in page_records
                                     if not (r["source"] == sid and r["page"] == pg)] + [rec]
                 report["stages"]["review"] = {"pages": page_records}

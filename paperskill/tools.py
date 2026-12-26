@@ -254,10 +254,17 @@ def mark_reviewed(wrapper: RunContextWrapper[PageContext], review_notes: str) ->
         notes += " Limitations: " + "; ".join(c.limitations)
     if c.editor.ops:
         notes += " Changes: " + "; ".join(c.editor.ops)
+    data = c.editor.data
+    before = (data.get("reviewed", False), data.get("review_notes", ""), len(c.editor.ops))
     try:
         c.editor.mark_reviewed(notes)
         c.editor.save()
     except EditError as e:
+        # Nothing reached disk, so the page is not reviewed. A flag left set here made
+        # review_page skip its finishing pass and report "reviewed" for a page the build
+        # then refused.
+        data["reviewed"], data["review_notes"] = before[:2]
+        del c.editor.ops[before[2]:]
         return str(e)
     return "Page saved and marked reviewed. You are done; stop here."
 
