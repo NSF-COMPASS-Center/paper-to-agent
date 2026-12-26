@@ -51,6 +51,11 @@ class Config:
     jpeg_quality: int = 92
     transcribe_dpi: int = 400       # focused re-render for verbatim glyph repair
 
+    # Retries per model call on 429/5xx. The openai default (2) gives up within a couple
+    # of seconds, but token rate limits reset per minute; one failed page ends the run.
+    # Retry-After is honoured when sent, else the wait backs off to 8 s: 12 is about a minute.
+    api_max_retries: int = int(os.environ.get("PS_API_MAX_RETRIES") or 12)
+
     # loop budgets
     # 20 was not enough for a dense page; measured caps on a references page
     # and a two-figure results page at 13 pages reviewed.

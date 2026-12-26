@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 from typing import Literal
 
+from agents import set_default_openai_client
 from openai import AsyncOpenAI
 from pydantic import BaseModel, Field
 
@@ -274,6 +275,14 @@ def pending_sources_only(b: Bundle, cfg: Config) -> bool:
 
 # --- the conversion ----------------------------------------------------------
 
+def make_client(cfg: Config) -> AsyncOpenAI:
+    """One client for every call. The page reviewer goes through the Agents SDK, which
+    builds its own client (2 retries) unless it is given this one."""
+    client = AsyncOpenAI(max_retries=cfg.api_max_retries)
+    set_default_openai_client(client, use_for_tracing=False)
+    return client
+
+
 async def convert(inputs: list[Path], name: str, work: Path, output: Path,
                   cfg: Config, *, title: str | None = None, main: Path | None = None,
                   attachments: list[Path] | None = None,
@@ -289,7 +298,7 @@ async def convert(inputs: list[Path], name: str, work: Path, output: Path,
 
     run_dir = work / "agent-run"
     ledger = Ledger(run_dir, cfg.pricing)
-    client = AsyncOpenAI()
+    client = make_client(cfg)
     b = Bundle(work, cfg, ledger)
     report: dict = {"name": name, "work": str(work), "output": str(output),
                     "config": cfg.as_dict(), "stages": {}}
